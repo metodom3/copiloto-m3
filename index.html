@@ -570,3 +570,91 @@
       const tIni = document.getElementById('log-t-ini').value;
       const tEnd = document.getElementById('log-t-end').value;
       const pause = parseFloat(document.getElementById('log-pause').value) || 0;
+    const hours = getNetHours(tIni, tEnd, pause);
+    const gross = parseFloat(document.getElementById('log-gross').value) || 0;
+    const varCost = kmDay * getVarCostPerKm();
+    const fixedCost = getDailyFixedCost();
+    const netProfit = gross - varCost - fixedCost;
+    const rKm = kmDay > 0 ? (gross / kmDay) : 0;
+    const rHour = hours > 0 ? (netProfit / hours) : 0;
+
+    const previewBox = document.getElementById('log-preview');
+    if (previewBox) {
+      previewBox.innerHTML = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px;">
+          <div><strong>KM Rodado:</strong> ${kmDay.toFixed(1)} km</div>
+          <div><strong>Horas Líq.:</strong> ${hours.toFixed(1)} h</div>
+          <div><strong>Custo Total:</strong> R$ ${(varCost + fixedCost).toFixed(2)}</div>
+          <div style="color:${netProfit >= 0 ? '#22c55e' : '#ef4444'};"><strong>Lucro Líq.:</strong> R$ ${netProfit.toFixed(2)}</div>
+          <div><strong>R$/KM:</strong> R$ ${rKm.toFixed(2)}</div>
+          <div><strong>Lucro/Hora:</strong> R$ ${rHour.toFixed(2)}</div>
+        </div>
+      `;
+    }
+    return { kmDay, hours, gross, varCost, fixedCost, netProfit, rKm, rHour };
+  }
+
+  function saveLog() {
+    const data = calcLogPreview();
+    if (!data || data.gross <= 0) {
+      alert('Informe pelo menos o faturamento bruto do turno.');
+      return;
+    }
+    const dateVal = document.getElementById('log-date')?.value || new Date().toISOString().slice(0, 10);
+    logs.unshift({ id: Date.now(), date: dateVal, ...data });
+    localStorage.setItem('m3_logs', JSON.stringify(logs));
+    alert('Turno registrado com sucesso no Diário M3!');
+    switchTab('dash');
+  }
+
+  function renderDashboard() {
+    const listEl = document.getElementById('dash-history');
+    const totGross = logs.reduce((acc, item) => acc + (item.gross || 0), 0);
+    const totNet = logs.reduce((acc, item) => acc + (item.netProfit || 0), 0);
+    const totKm = logs.reduce((acc, item) => acc + (item.kmDay || 0), 0);
+
+    if (document.getElementById('dash-gross')) document.getElementById('dash-gross').textContent = `R$ ${totGross.toFixed(2)}`;
+    if (document.getElementById('dash-net')) document.getElementById('dash-net').textContent = `R$ ${totNet.toFixed(2)}`;
+    if (document.getElementById('dash-km')) document.getElementById('dash-km').textContent = `${totKm.toFixed(1)} km`;
+
+    if (listEl) {
+      listEl.innerHTML = logs.length === 0
+        ? '<p style="opacity:0.7; font-size:13px; text-align:center;">Nenhum turno registrado ainda.</p>'
+        : logs.slice(0, 15).map(l => `
+            <div style="background:rgba(255,255,255,0.05); padding:10px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-weight:700; font-size:13px;">${l.date} • ${l.kmDay.toFixed(1)} km</div>
+                <div style="font-size:11px; opacity:0.8;">Bruto: R$ ${l.gross.toFixed(2)} | R$/km: R$ ${l.rKm.toFixed(2)}</div>
+              </div>
+              <div style="font-weight:800; color:${l.netProfit >= 0 ? '#22c55e' : '#ef4444'};">
+                R$ ${l.netProfit.toFixed(2)}
+              </div>
+            </div>
+          `).join('');
+    }
+  }
+
+  function saveConfig() {
+    cfg.kml = parseFloat(document.getElementById('cfg-kml')?.value) || cfg.kml;
+    cfg.fuel = parseFloat(document.getElementById('cfg-fuel')?.value) || cfg.fuel;
+    cfg.wear = parseFloat(document.getElementById('cfg-wear')?.value) || cfg.wear;
+    cfg.rent = parseFloat(document.getElementById('cfg-rent')?.value) || 0;
+    cfg.tax = parseFloat(document.getElementById('cfg-tax')?.value) || 0;
+    cfg.days = parseInt(document.getElementById('cfg-days')?.value) || 26;
+    localStorage.setItem('m3_cfg', JSON.stringify(cfg));
+    alert('Configurações salvas!');
+    if (typeof calcSim === 'function') calcSim();
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const savedKey = localStorage.getItem('m3_license');
+    if (savedKey && VALID_KEYS.includes(savedKey) && !REVOKED_KEYS.includes(savedKey)) {
+      document.getElementById('lock-screen')?.classList.add('hidden');
+    }
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  });
+</script>
+</body>
+</html>
