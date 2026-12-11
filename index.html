@@ -645,6 +645,20 @@
     alert('Configurações salvas!');
     if (typeof calcSim === 'function') calcSim();
   }
+function openConfig() {
+  if (document.getElementById('cfg-kml')) document.getElementById('cfg-kml').value = cfg.kml || 35;
+  if (document.getElementById('cfg-fuel')) document.getElementById('cfg-fuel').value = cfg.fuel || 5.80;
+  if (document.getElementById('cfg-wear')) document.getElementById('cfg-wear').value = cfg.wear || 0.12;
+  if (document.getElementById('cfg-rent')) document.getElementById('cfg-rent').value = cfg.rent || 0;
+  if (document.getElementById('cfg-tax')) document.getElementById('cfg-tax').value = cfg.tax || 0;
+  if (document.getElementById('cfg-mei')) document.getElementById('cfg-mei').value = cfg.mei || 75;
+  if (document.getElementById('cfg-days')) document.getElementById('cfg-days').value = cfg.days || 22;
+  document.getElementById('config-modal')?.classList.remove('hidden');
+}
+
+function closeConfig() {
+  document.getElementById('config-modal')?.classList.add('hidden');
+}
 
   window.addEventListener('DOMContentLoaded', () => {
     const savedKey = localStorage.getItem('m3_license');
