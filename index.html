@@ -570,53 +570,7 @@
       return Math.max(0.1, (diff - pauseMin) / 60);
     }
 
-    function calcLogPreview() {
-      const num = id => parseFloat(document.getElementById(id)?.value) || 0;
-      const fmt = v => (typeof fmtBRL === 'function') ? fmtBRL(v) : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-      const kmIni = num('log-km-ini');
-      const kmEnd = num('log-km-end');
-      const kmDay = kmEnd > kmIni ? (kmEnd - kmIni) : 0;
-
-      const tIni = document.getElementById('log-t-ini').value;
-      const tEnd = document.getElementById('log-t-end').value;
-      const pauseRaw = document.getElementById('log-pause').value;
-      const pause = pauseRaw === '' ? 60 : (parseFloat(pauseRaw) || 0);
-      const hours = getNetHours(tIni, tEnd, pause);
-
-      const inc1 = num('log-inc-1');
-      const inc2 = num('log-inc-2');
-      const inc3 = num('log-inc-3');
-      const gross = inc1 + inc2 + inc3;
-
-      const expFuel = num('log-exp-fuel');
-      const expLiters = num('log-exp-liters');
-      const expFood = num('log-exp-food');
-      const expMaint = num('log-exp-maint');
-      const expOther = num('log-exp-other');
-      const totalExp = expFuel + expFood + expMaint + expOther;
-
-      // Reserva tecnica do veiculo (KM rodado * custo/km) vs gasto real desembolsado no dia
-      const vehVarReserve = kmDay * getVarCostPerKm();
-      const fixedCost = getDailyFixedCost();
-      const pote1 = Math.max(vehVarReserve, expFuel + expMaint) + fixedCost;
-
-      // Vazamento (gastos extras como lanche/outros + custos sobre o bruto)
-      const leakTotal = expFood + expOther;
-      const leakPct = gross > 0 ? Math.round(((pote1 + leakTotal) / gross) * 100) : 0;
-
-      const netProfit = gross - pote1 - leakTotal;
-      const rem = Math.max(0, netProfit);
-      const pote2 = rem * 0.20;
-      const pote3 = rem * 0.80;
-
-      const rKm = kmDay > 0 ? (netProfit / kmDay) : 0;
-      const rHour = hours > 0 ? (netProfit / hours) : 0;
-
-      const box = document.getElementById('log-verdict');
-      const title = document.getElementById('log-v-title');
-      if (box && title) {
-        box.className = 'verdict-box';        if (gross > 0 && netProfit <= 0) {
+            if (gross > 0 && netProfit <= 0) {
           box.classList.add('verdict-red');
           title.textContent = "DIARIA NO PREJUIZO (ALERTA)";
         } else if (gross > 0 && (leakPct > 45 || (kmDay > 0 && rKm < 1.20))) {
@@ -627,6 +581,24 @@
           title.textContent = "DIARIA PRODUTIVA";
         }
       }
+
+      document.getElementById('log-v-net').textContent = fmt(netProfit);
+      document.getElementById('log-v-sub').textContent = `${fmt(rKm)}/km - ${fmt(rHour)}/h - Vazamento: ${leakPct}%`;
+      document.getElementById('log-p1').textContent = fmt(pote1);
+      document.getElementById('log-p2').textContent = fmt(pote2);
+      document.getElementById('log-p3').textContent = fmt(pote3);
+
+      const openShift = (kmIni > 0 && kmEnd === 0);
+      document.getElementById('shift-badge')?.classList.toggle('hidden', !openShift);
+
+      return {
+        kmIni, kmEnd, kmDay, tIni, tEnd, pause, hours,
+        inc1, inc2, inc3, gross,
+        expFuel, expLiters, expFood, expMaint, expOther,
+        pote1, pote2, pote3, netProfit, rKm, rHour, leakPct
+      };
+    }
+
 
       document.getElementById('log-v-net').textContent = fmt(netProfit);
       document.getElementById('log-v-sub').textContent = `${fmt(rKm)}/km - ${fmt(rHour)}/h - Vazamento: ${leakPct}%`;
