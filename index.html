@@ -600,22 +600,7 @@
     }
 
 
-      document.getElementById('log-v-net').textContent = fmt(netProfit);
-      document.getElementById('log-v-sub').textContent = `${fmt(rKm)}/km - ${fmt(rHour)}/h - Vazamento: ${leakPct}%`;
-      document.getElementById('log-p1').textContent = fmt(pote1);
-      document.getElementById('log-p2').textContent = fmt(pote2);
-      document.getElementById('log-p3').textContent = fmt(pote3);
-
-      const openShift = (kmIni > 0 && kmEnd === 0);
-      document.getElementById('shift-badge')?.classList.toggle('hidden', !openShift);
-
-      return {
-        kmIni, kmEnd, kmDay, tIni, tEnd, pause, hours,
-        inc1, inc2, inc3, gross,
-        expFuel, expLiters, expFood, expMaint, expOther,
-        pote1, pote2, pote3, netProfit, rKm, rHour, leakPct
-      };
-    }
+     
 
 
            function fmtBRL(v) {
