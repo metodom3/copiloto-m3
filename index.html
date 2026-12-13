@@ -617,34 +617,8 @@
       const title = document.getElementById('log-v-title');
       if (box && title) {
         box.className = 'verdict-box';
-        if (gross > 0 && netProfit <= 0) {
-          box.classList.add('verdict-red');
-          title.textContent = "DIARIA NO PREJUIZO (ALERTA)";
-        } else if (gross > 0 && (leakPct > 45 || (kmDay > 0 && rKm < 1.20))) {
-          box.classList.add('verdict-yellow');
-          title.textContent = "DIARIA DE ATENCAO (MARGEM BAIXA)";
-        } else {
-          box.classList.add('verdict-green');
-          title.textContent = "DIARIA PRODUTIVA";
-        }
-      }
-
-      document.getElementById('log-v-net').textContent = fmt(netProfit);
-      document.getElementById('log-v-sub').textContent = `${fmt(rKm)}/km - ${fmt(rHour)}/h - Vazamento: ${leakPct}%`;
-      document.getElementById('log-p1').textContent = fmt(pote1);
-      document.getElementById('log-p2').textContent = fmt(pote2);
-      document.getElementById('log-p3').textContent = fmt(pote3);
-
-      // Atualiza badge de Turno Aberto em tempo real
-      const openShift = (kmIni > 0 && kmEnd === 0);
-      document.getElementById('shift-badge')?.classList.toggle('hidden', !openShift);
-
-      return {
-        kmIni, kmEnd, kmDay, tIni, tEnd, pause, hours,
-        inc1, inc2, inc3, gross,
-        expFuel, expLiters, expFood, expMaint, expOther,
-        pote1, pote2, pote3, netProfit, rKm, rHour, leakPct
-      };
+           function fmtBRL(v) {
+      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     }
 
     function saveDayLog() {
@@ -658,47 +632,206 @@
       logs[d] = data;
       localStorage.setItem('m3_logs', JSON.stringify(logs));
       alert('Fechamento do dia salvo com sucesso no Co-piloto M3!');
-      if (typeof renderDashboard === 'function') renderDashboard();
+      renderDashboard();
     }
 
-    const data = calcLogPreview();
-    if (!data || data.gross <= 0) {
-      alert('Informe pelo menos o faturamento bruto do turno.');
-      return;
+    function getFilteredEntries() {
+      const period = document.getElementById('dash-period')?.value || 'month';
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      if (Array.isArray(logs)) logs = {};
+
+      return Object.entries(logs).filter(([dateStr]) => {
+        if (!dateStr.startsWith(ym)) return false;
+        const day = parseInt(dateStr.split('-')[2], 10);
+        if (period === 'q1') return day >= 1 && day <= 15;
+        if (period === 'q2') return day >= 16 && day <= 31;
+        return true;
+      });
     }
-    const dateVal = document.getElementById('log-date')?.value || new Date().toISOString().slice(0, 10);
-    logs.unshift({ id: Date.now(), date: dateVal, ...data });
-    localStorage.setItem('m3_logs', JSON.stringify(logs));
-    alert('Turno registrado com sucesso no Diário M3!');
-    switchTab('dash');
-  }
 
-  function renderDashboard() {
-    const listEl = document.getElementById('dash-history');
-    const totGross = logs.reduce((acc, item) => acc + (item.gross || 0), 0);
-    const totNet = logs.reduce((acc, item) => acc + (item.netProfit || 0), 0);
-    const totKm = logs.reduce((acc, item) => acc + (item.kmDay || 0), 0);
+    function renderDashboard() {
+      const entries = getFilteredEntries();
+      let totGross = 0, totNet = 0, totKm = 0, totFuel = 0, totLiters = 0;
 
-    if (document.getElementById('dash-gross')) document.getElementById('dash-gross').textContent = `R$ ${totGross.toFixed(2)}`;
-    if (document.getElementById('dash-net')) document.getElementById('dash-net').textContent = `R$ ${totNet.toFixed(2)}`;
-    if (document.getElementById('dash-km')) document.getElementById('dash-km').textContent = `${totKm.toFixed(1)} km`;
+      entries.forEach(([, item]) => {
+        totGross += Number(item.gross || 0);
+        totNet += Number(item.netProfit || 0);
+        totKm += Number(item.kmDay || 0);
+        totFuel += Number(item.expFuel || 0);
+        totLiters += Number(item.expLiters || 0);
+      });
 
-    if (listEl) {
-      listEl.innerHTML = logs.length === 0
-        ? '<p style="opacity:0.7; font-size:13px; text-align:center;">Nenhum turno registrado ainda.</p>'
-        : logs.slice(0, 15).map(l => `
-            <div style="background:rgba(255,255,255,0.05); padding:10px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <div style="font-weight:700; font-size:13px;">${l.date} • ${l.kmDay.toFixed(1)} km</div>
-                <div style="font-size:11px; opacity:0.8;">Bruto: R$ ${l.gross.toFixed(2)} | R$/km: R$ ${l.rKm.toFixed(2)}</div>
-              </div>
-              <div style="font-weight:800; color:${l.netProfit >= 0 ? '#22c55e' : '#ef4444'};">
-                R$ ${l.netProfit.toFixed(2)}
-              </div>
+      if (document.getElementById('d-gross')) document.getElementById('d-gross').textContent = fmtBRL(totGross);
+      if (document.getElementById('d-net')) document.getElementById('d-net').textContent = fmtBRL(totNet);
+      if (document.getElementById('d-km')) document.getElementById('d-km').textContent = `${totKm.toFixed(0)} km`;
+
+      const goal = Number(cfg.goal) || 3500;
+      const pct = Math.min(100, Math.max(0, Math.round((totNet / goal) * 100)));
+      if (document.getElementById('d-goal-txt')) document.getElementById('d-goal-txt').textContent = `${fmtBRL(totNet)} / ${fmtBRL(goal)}`;
+      if (document.getElementById('d-goal-bar')) document.getElementById('d-goal-bar').style.width = `${pct}%`;
+
+      const fuelAuditEl = document.getElementById('d-fuel-audit');
+      if (fuelAuditEl) {
+        if (totLiters > 0 && totKm > 0) {
+          const realKml = (totKm / totLiters).toFixed(1);
+          const avgPrice = (totFuel / totLiters).toFixed(2);
+          fuelAuditEl.textContent = `Media real: ${realKml} km/l (Preco medio: R$ ${avgPrice}/l).`;
+        } else {
+          fuelAuditEl.textContent = 'Sem abastecimentos suficientes no periodo.';
+        }
+      }
+
+      const calGrid = document.getElementById('cal-grid');
+      if (calGrid) {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        let html = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const item = logs[dateKey];
+          let cls = 'cal-day';
+          if (item && (item.gross > 0 || item.kmDay > 0)) {
+            if (item.netProfit <= 0) cls += ' cal-red';
+            else if (item.leakPct > 45) cls += ' cal-yellow';
+            else cls += ' cal-green';
+          }
+          html += `<div class="${cls}" onclick="document.getElementById('log-date').value='${dateKey}'; switchTab('log'); loadDayLog();">${d}</div>`;
+        }
+        calGrid.innerHTML = html;
+      }
+
+      const maintEl = document.getElementById('maint-list');
+      if (maintEl) {
+        const allKm = Object.values(logs || {}).reduce((acc, it) => acc + Number(it.kmDay || 0), 0);
+        const items = [
+          { name: 'Troca de Oleo', limit: Number(cfg.oil) || 1500 },
+          { name: 'Relacao / Correia', limit: Number(cfg.chain) || 15000 },
+          { name: 'Pneus / Freio', limit: Number(cfg.tire) || 12000 }
+        ];
+        maintEl.innerHTML = items.map(m => {
+          const current = allKm % m.limit;
+          const p = Math.min(100, Math.round((current / m.limit) * 100));
+          const color = p >= 90 ? 'var(--red)' : (p >= 70 ? 'var(--yellow)' : 'var(--green)');
+          return `
+            <div class="prog-wrap">
+              <div class="prog-label"><span>${m.name}</span><strong>${current.toFixed(0)} / ${m.limit} km</strong></div>
+              <div class="prog-bar"><div class="prog-fill" style="width:${p}%; background:${color};"></div></div>
             </div>
-          `).join('');
+          `;
+        }).join('');
+      }
     }
-  }
+
+    function shareWhatsApp() {
+      const entries = getFilteredEntries();
+      let g = 0, n = 0, k = 0;
+      entries.forEach(([, it]) => {
+        g += Number(it.gross || 0);
+        n += Number(it.netProfit || 0);
+        k += Number(it.kmDay || 0);
+      });
+      const msg = `*CO-PILOTO M3 - RESUMO DO PERIODO*%0A• Bruto Total: ${fmtBRL(g)}%0A• Salario Limpo: ${fmtBRL(n)}%0A• KM Rodado: ${k.toFixed(0)} km`;
+      window.open('https://wa.me' + msg, '_blank');
+    }
+
+    function exportStatement() {
+      const entries = getFilteredEntries();
+      if (!entries.length) return alert('Nenhum registro no periodo para exportar.');
+      let txt = 'DATA | KM | BRUTO | POTE 1 | SALARIO LIMPO\n';
+      entries.forEach(([dt, it]) => {
+        txt += `${dt} | ${Number(it.kmDay || 0).toFixed(0)}km | ${fmtBRL(it.gross)} | ${fmtBRL(it.pote1)} | ${fmtBRL(it.netProfit)}\n`;
+      });
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'extrato-copiloto-m3.txt';
+      a.click();
+    }
+
+    function backupData() {
+      const payload = JSON.stringify({ cfg, logs }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup-copiloto-m3-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+    }
+
+    function restoreData(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.cfg) { cfg = parsed.cfg; localStorage.setItem('m3_cfg', JSON.stringify(cfg)); }
+          if (parsed.logs) { logs = parsed.logs; localStorage.setItem('m3_logs', JSON.stringify(logs)); }
+          alert('Backup restaurado com sucesso!');
+          calcSim();
+          loadDayLog();
+          renderDashboard();
+        } catch {
+          alert('Arquivo JSON invalido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function saveConfig() {
+      cfg.kml = parseFloat(document.getElementById('cfg-kml')?.value) || cfg.kml;
+      cfg.fuel = parseFloat(document.getElementById('cfg-fuel')?.value) || cfg.fuel;
+      cfg.wear = parseFloat(document.getElementById('cfg-wear')?.value) || cfg.wear;
+      cfg.rent = parseFloat(document.getElementById('cfg-rent')?.value) || 0;
+      cfg.tax = parseFloat(document.getElementById('cfg-tax')?.value) || 0;
+      cfg.mei = parseFloat(document.getElementById('cfg-mei')?.value) || 0;
+      cfg.days = parseInt(document.getElementById('cfg-days')?.value, 10) || 24;
+      cfg.goal = parseFloat(document.getElementById('cfg-goal')?.value) || 3500;
+      cfg.oil = parseFloat(document.getElementById('cfg-oil')?.value) || 1500;
+      cfg.chain = parseFloat(document.getElementById('cfg-chain')?.value) || 15000;
+      cfg.tire = parseFloat(document.getElementById('cfg-tire')?.value) || 12000;
+      localStorage.setItem('m3_cfg', JSON.stringify(cfg));
+      alert('Configuracoes salvas!');
+      closeConfig();
+      calcSim();
+      calcLogPreview();
+      renderDashboard();
+    }
+
+    function openConfig() {
+      document.getElementById('cfg-kml').value = cfg.kml;
+      document.getElementById('cfg-fuel').value = cfg.fuel;
+      document.getElementById('cfg-wear').value = cfg.wear;
+      document.getElementById('cfg-rent').value = cfg.rent;
+      document.getElementById('cfg-tax').value = cfg.tax;
+      document.getElementById('cfg-mei').value = cfg.mei;
+      document.getElementById('cfg-days').value = cfg.days;
+      document.getElementById('cfg-goal').value = cfg.goal;
+      document.getElementById('cfg-oil').value = cfg.oil;
+      document.getElementById('cfg-chain').value = cfg.chain;
+      document.getElementById('cfg-tire').value = cfg.tire;
+      document.getElementById('config-modal')?.classList.remove('hidden');
+    }
+
+    function closeConfig() {
+      document.getElementById('config-modal')?.classList.add('hidden');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkLicense();
+      calcSim();
+      initLogDate();
+      renderDashboard();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
+
 
  
     
