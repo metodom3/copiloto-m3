@@ -607,6 +607,10 @@
       return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     }
 
+       function fmtBRL(v) {
+      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
     function saveDayLog() {
       const d = document.getElementById('log-date').value || new Date().toISOString().split('T')[0];
       const data = calcLogPreview();
@@ -817,6 +821,7 @@
   </script>
 </body>
 </html>
+
 
 
 
