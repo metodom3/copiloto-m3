@@ -248,7 +248,7 @@
       </div>
     </section>
 
-    <!-- ABA 2: DIARIO DE BORDO -->
+       <!-- ABA 2: DIARIO DE BORDO -->
     <section id="tab-log" class="hidden">
       <div class="card">
         <div class="card-title">
@@ -257,32 +257,32 @@
         </div>
 
         <div class="row">
-          <div class="col"><label>KM Inicial</label><input type="number" id="log-km-ini" placeholder="0" oninput="calcLogPreview()"></div>
-          <div class="col"><label>KM Final</label><input type="number" id="log-km-end" placeholder="0" oninput="calcLogPreview()"></div>
+          <div class="col"><label>KM Inicial</label><input type="number" id="log-km-ini" placeholder="0" step="0.1" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>KM Final</label><input type="number" id="log-km-end" placeholder="0" step="0.1" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
         </div>
 
         <div class="row">
-          <div class="col"><label>Hora Inicio</label><input type="time" id="log-t-ini" value="08:00" oninput="calcLogPreview()"></div>
-          <div class="col"><label>Hora Fim</label><input type="time" id="log-t-end" value="18:00" oninput="calcLogPreview()"></div>
-          <div class="col"><label>Pausa (min)</label><input type="number" id="log-pause" value="60" oninput="calcLogPreview()"></div>
+          <div class="col"><label>Hora Inicio</label><input type="time" id="log-t-ini" value="08:00" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>Hora Fim</label><input type="time" id="log-t-end" value="18:00" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>Pausa (min)</label><input type="number" id="log-pause" placeholder="60" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
         </div>
 
         <div class="card-title" style="margin-top:12px;"><span>Ganhos Brutos por Fonte (R$)</span></div>
         <div class="row">
-          <div class="col"><label>App Principal</label><input type="number" id="log-inc-1" value="0" step="0.50" oninput="calcLogPreview()"></div>
-          <div class="col"><label>App Secundario</label><input type="number" id="log-inc-2" value="0" step="0.50" oninput="calcLogPreview()"></div>
-          <div class="col"><label>Particular</label><input type="number" id="log-inc-3" value="0" step="0.50" oninput="calcLogPreview()"></div>
+          <div class="col"><label>App Principal</label><input type="number" id="log-inc-1" placeholder="0" step="0.50" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>App Secundario</label><input type="number" id="log-inc-2" placeholder="0" step="0.50" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>Particular</label><input type="number" id="log-inc-3" placeholder="0" step="0.50" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
         </div>
 
         <div class="card-title" style="margin-top:12px;"><span>Gastos do Dia (R$)</span></div>
         <div class="row">
-          <div class="col"><label>Combustivel (R$)</label><input type="number" id="log-exp-fuel" value="0" step="0.50" oninput="calcLogPreview()"></div>
-          <div class="col"><label>Litros Abast.</label><input type="number" id="log-exp-liters" value="0" step="0.1" oninput="calcLogPreview()"></div>
+          <div class="col"><label>Combustivel (R$)</label><input type="number" id="log-exp-fuel" placeholder="0" step="0.50" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>Litros Abast.</label><input type="number" id="log-exp-liters" placeholder="0" step="0.1" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
         </div>
         <div class="row">
-          <div class="col"><label>Cafe / Lanche</label><input type="number" id="log-exp-food" value="0" step="0.50" oninput="calcLogPreview()"></div>
-          <div class="col"><label>Oleo / Manut.</label><input type="number" id="log-exp-maint" value="0" step="0.50" oninput="calcLogPreview()"></div>
-          <div class="col"><label>Outros</label><input type="number" id="log-exp-other" value="0" step="0.50" oninput="calcLogPreview()"></div>
+          <div class="col"><label>Cafe / Lanche</label><input type="number" id="log-exp-food" placeholder="0" step="0.50" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>Oleo / Manut.</label><input type="number" id="log-exp-maint" placeholder="0" step="0.50" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
+          <div class="col"><label>Outros</label><input type="number" id="log-exp-other" placeholder="0" step="0.50" oninput="calcLogPreview()" onchange="calcLogPreview()"></div>
         </div>
 
         <div id="log-verdict" class="verdict-box verdict-green" style="margin-bottom:12px;">
@@ -299,6 +299,7 @@
         <button class="btn btn-gold" onclick="saveDayLog()">SALVAR FECHAMENTO DO DIA</button>
       </div>
     </section>
+
 
     <!-- ABA 3: PAINEL DE COMANDO -->
     <section id="tab-dash" class="hidden">
@@ -538,22 +539,22 @@
       loadDayLog();
     }
 
-    function loadDayLog() {
+       function loadDayLog() {
       const d = document.getElementById('log-date').value;
       const entry = logs[d] || {};
-      document.getElementById('log-km-ini').value = entry.kmIni || '';
-      document.getElementById('log-km-end').value = entry.kmEnd || '';
+      document.getElementById('log-km-ini').value = entry.kmIni ? entry.kmIni : '';
+      document.getElementById('log-km-end').value = entry.kmEnd ? entry.kmEnd : '';
       document.getElementById('log-t-ini').value = entry.tIni || '08:00';
       document.getElementById('log-t-end').value = entry.tEnd || '18:00';
-      document.getElementById('log-pause').value = entry.pause ?? 60;
-      document.getElementById('log-inc-1').value = entry.inc1 || 0;
-      document.getElementById('log-inc-2').value = entry.inc2 || 0;
-      document.getElementById('log-inc-3').value = entry.inc3 || 0;
-      document.getElementById('log-exp-fuel').value = entry.expFuel || 0;
-      document.getElementById('log-exp-liters').value = entry.expLiters || 0;
-      document.getElementById('log-exp-food').value = entry.expFood || 0;
-      document.getElementById('log-exp-maint').value = entry.expMaint || 0;
-      document.getElementById('log-exp-other').value = entry.expOther || 0;
+      document.getElementById('log-pause').value = entry.pause !== undefined && entry.pause !== '' ? entry.pause : '';
+      document.getElementById('log-inc-1').value = entry.inc1 ? entry.inc1 : '';
+      document.getElementById('log-inc-2').value = entry.inc2 ? entry.inc2 : '';
+      document.getElementById('log-inc-3').value = entry.inc3 ? entry.inc3 : '';
+      document.getElementById('log-exp-fuel').value = entry.expFuel ? entry.expFuel : '';
+      document.getElementById('log-exp-liters').value = entry.expLiters ? entry.expLiters : '';
+      document.getElementById('log-exp-food').value = entry.expFood ? entry.expFood : '';
+      document.getElementById('log-exp-maint').value = entry.expMaint ? entry.expMaint : '';
+      document.getElementById('log-exp-other').value = entry.expOther ? entry.expOther : '';
 
       const openShift = (entry.kmIni && !entry.kmEnd);
       document.getElementById('shift-badge').classList.toggle('hidden', !openShift);
@@ -570,38 +571,96 @@
     }
 
     function calcLogPreview() {
-      const kmIni = parseFloat(document.getElementById('log-km-ini').value) || 0;
-      const kmEnd = parseFloat(document.getElementById('log-km-end').value) || 0;
+      const num = id => parseFloat(document.getElementById(id)?.value) || 0;
+      const fmt = v => (typeof fmtBRL === 'function') ? fmtBRL(v) : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+      const kmIni = num('log-km-ini');
+      const kmEnd = num('log-km-end');
       const kmDay = kmEnd > kmIni ? (kmEnd - kmIni) : 0;
 
       const tIni = document.getElementById('log-t-ini').value;
       const tEnd = document.getElementById('log-t-end').value;
-      const pause = parseFloat(document.getElementById('log-pause').value) || 0;
-    const hours = getNetHours(tIni, tEnd, pause);
-    const gross = parseFloat(document.getElementById('log-gross').value) || 0;
-    const varCost = kmDay * getVarCostPerKm();
-    const fixedCost = getDailyFixedCost();
-    const netProfit = gross - varCost - fixedCost;
-    const rKm = kmDay > 0 ? (gross / kmDay) : 0;
-    const rHour = hours > 0 ? (netProfit / hours) : 0;
+      const pauseRaw = document.getElementById('log-pause').value;
+      const pause = pauseRaw === '' ? 60 : (parseFloat(pauseRaw) || 0);
+      const hours = getNetHours(tIni, tEnd, pause);
 
-    const previewBox = document.getElementById('log-preview');
-    if (previewBox) {
-      previewBox.innerHTML = `
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px;">
-          <div><strong>KM Rodado:</strong> ${kmDay.toFixed(1)} km</div>
-          <div><strong>Horas Líq.:</strong> ${hours.toFixed(1)} h</div>
-          <div><strong>Custo Total:</strong> R$ ${(varCost + fixedCost).toFixed(2)}</div>
-          <div style="color:${netProfit >= 0 ? '#22c55e' : '#ef4444'};"><strong>Lucro Líq.:</strong> R$ ${netProfit.toFixed(2)}</div>
-          <div><strong>R$/KM:</strong> R$ ${rKm.toFixed(2)}</div>
-          <div><strong>Lucro/Hora:</strong> R$ ${rHour.toFixed(2)}</div>
-        </div>
-      `;
+      const inc1 = num('log-inc-1');
+      const inc2 = num('log-inc-2');
+      const inc3 = num('log-inc-3');
+      const gross = inc1 + inc2 + inc3;
+
+      const expFuel = num('log-exp-fuel');
+      const expLiters = num('log-exp-liters');
+      const expFood = num('log-exp-food');
+      const expMaint = num('log-exp-maint');
+      const expOther = num('log-exp-other');
+      const totalExp = expFuel + expFood + expMaint + expOther;
+
+      // Reserva tecnica do veiculo (KM rodado * custo/km) vs gasto real desembolsado no dia
+      const vehVarReserve = kmDay * getVarCostPerKm();
+      const fixedCost = getDailyFixedCost();
+      const pote1 = Math.max(vehVarReserve, expFuel + expMaint) + fixedCost;
+
+      // Vazamento (gastos extras como lanche/outros + custos sobre o bruto)
+      const leakTotal = expFood + expOther;
+      const leakPct = gross > 0 ? Math.round(((pote1 + leakTotal) / gross) * 100) : 0;
+
+      const netProfit = gross - pote1 - leakTotal;
+      const rem = Math.max(0, netProfit);
+      const pote2 = rem * 0.20;
+      const pote3 = rem * 0.80;
+
+      const rKm = kmDay > 0 ? (netProfit / kmDay) : 0;
+      const rHour = hours > 0 ? (netProfit / hours) : 0;
+
+      const box = document.getElementById('log-verdict');
+      const title = document.getElementById('log-v-title');
+      if (box && title) {
+        box.className = 'verdict-box';
+        if (gross > 0 && netProfit <= 0) {
+          box.classList.add('verdict-red');
+          title.textContent = "DIARIA NO PREJUIZO (ALERTA)";
+        } else if (gross > 0 && (leakPct > 45 || (kmDay > 0 && rKm < 1.20))) {
+          box.classList.add('verdict-yellow');
+          title.textContent = "DIARIA DE ATENCAO (MARGEM BAIXA)";
+        } else {
+          box.classList.add('verdict-green');
+          title.textContent = "DIARIA PRODUTIVA";
+        }
+      }
+
+      document.getElementById('log-v-net').textContent = fmt(netProfit);
+      document.getElementById('log-v-sub').textContent = `${fmt(rKm)}/km - ${fmt(rHour)}/h - Vazamento: ${leakPct}%`;
+      document.getElementById('log-p1').textContent = fmt(pote1);
+      document.getElementById('log-p2').textContent = fmt(pote2);
+      document.getElementById('log-p3').textContent = fmt(pote3);
+
+      // Atualiza badge de Turno Aberto em tempo real
+      const openShift = (kmIni > 0 && kmEnd === 0);
+      document.getElementById('shift-badge')?.classList.toggle('hidden', !openShift);
+
+      return {
+        kmIni, kmEnd, kmDay, tIni, tEnd, pause, hours,
+        inc1, inc2, inc3, gross,
+        expFuel, expLiters, expFood, expMaint, expOther,
+        pote1, pote2, pote3, netProfit, rKm, rHour, leakPct
+      };
     }
-    return { kmDay, hours, gross, varCost, fixedCost, netProfit, rKm, rHour };
-  }
 
-  function saveLog() {
+    function saveDayLog() {
+      const d = document.getElementById('log-date').value || new Date().toISOString().split('T')[0];
+      const data = calcLogPreview();
+      if (data.gross <= 0 && data.kmIni <= 0) {
+        alert('Informe pelo menos o KM Inicial (para abrir turno) ou os Ganhos Brutos do dia.');
+        return;
+      }
+      if (Array.isArray(logs)) logs = {};
+      logs[d] = data;
+      localStorage.setItem('m3_logs', JSON.stringify(logs));
+      alert('Fechamento do dia salvo com sucesso no Co-piloto M3!');
+      if (typeof renderDashboard === 'function') renderDashboard();
+    }
+
     const data = calcLogPreview();
     if (!data || data.gross <= 0) {
       alert('Informe pelo menos o faturamento bruto do turno.');
