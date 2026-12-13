@@ -625,7 +625,37 @@
       renderDashboard();
     }
 
+    function getFilteredEntries() {      document.getElementById('log-p1').textContent = fmtBRL(pote1);
+      document.getElementById('log-p2').textContent = fmtBRL(pote2);
+      document.getElementById('log-p3').textContent = fmtBRL(pote3);
+
+      const openShift = (kmIni > 0 && kmEnd === 0);
+      document.getElementById('shift-badge')?.classList.toggle('hidden', !openShift);
+
+      return {
+        kmIni, kmEnd, kmDay, tIni, tEnd, pause, hours,
+        inc1: num('log-inc-1'), inc2: num('log-inc-2'), inc3: num('log-inc-3'), gross,
+        expFuel, expLiters, expFood, expMaint, expOther,
+        pote1, pote2, pote3, netProfit, rKm, rHour, leakPct
+      };
+    }
+
+    function saveDayLog() {
+      const d = document.getElementById('log-date').value || new Date().toISOString().split('T')[0];
+      const data = calcLogPreview();      if (data.gross <= 0 && data.kmIni <= 0) {
+        alert('Informe pelo menos o KM Inicial (para abrir turno) ou os Ganhos Brutos do dia.');
+        return;
+      }
+      if (Array.isArray(logs)) logs = {};
+      logs[d] = data;
+      localStorage.setItem('m3_logs', JSON.stringify(logs));
+      alert('Fechamento do dia salvo com sucesso no Co-piloto M3!');
+      renderDashboard();
+    }
+
     function getFilteredEntries() {
+
+
       const period = document.getElementById('dash-period')?.value || 'month';
       const now = new Date();
       const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
