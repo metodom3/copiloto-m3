@@ -172,6 +172,7 @@
 
   <div class="container">
     <!-- ABA 1: SIMULADOR -->
+       <!-- ABA 1: SIMULADOR -->
     <section id="tab-sim">
       <div class="card">
         <div class="card-title">
@@ -200,22 +201,22 @@
         <div class="row">
           <div class="col">
             <label>Distancia Ida (KM)</label>
-            <input type="number" id="sim-km" value="10" step="0.1" oninput="calcSim()">
+            <input type="text" inputmode="decimal" id="sim-km" placeholder="Ex: 10" oninput="calcSim()">
           </div>
           <div class="col">
             <label>Valor Oferta (R$)</label>
-            <input type="number" id="sim-val" value="25.00" step="0.50" oninput="calcSim()">
+            <input type="text" inputmode="decimal" id="sim-val" placeholder="Ex: 25,00" oninput="calcSim()">
           </div>
         </div>
 
         <div class="row">
           <div class="col">
             <label>Sua Tabela (R$/KM)</label>
-            <input type="number" id="sim-target" value="2.50" step="0.10" oninput="calcSim()">
+            <input type="text" inputmode="decimal" id="sim-target" value="2,50" oninput="calcSim()">
           </div>
           <div class="col">
             <label>Tempo Total (min)</label>
-            <input type="number" id="sim-min" value="20" step="1" oninput="calcSim()">
+            <input type="text" inputmode="numeric" id="sim-min" placeholder="Ex: 20" oninput="calcSim()">
           </div>
         </div>
 
@@ -227,26 +228,31 @@
           <input type="checkbox" id="sim-round" onchange="calcSim()">
         </label>
 
-        <div id="sim-result" class="verdict-box verdict-green">
-          <div class="verdict-head" id="sim-verdict-title">CORRIDA APROVADA (LUCRO REAL)</div>
+        <button class="btn btn-gold" style="margin-top: 4px; margin-bottom: 10px; font-size: 15px; letter-spacing: 0.5px;" onclick="calcSim()">
+          ⚡ ANALISAR CORRIDA AGORA
+        </button>
+
+        <div id="sim-result" class="verdict-box verdict-yellow">
+          <div class="verdict-head" id="sim-verdict-title" style="color:var(--yellow);">AGUARDANDO DADOS DA CORRIDA</div>
           <div style="font-size:12px; color:var(--muted);">Sobrou limpo no seu bolso:</div>
-          <div class="verdict-big" id="sim-net">R$ 20,50</div>
-          <div style="font-size:12px; font-weight:700;" id="sim-km-rate">Ganho real: R$ 2,05/km</div>
+          <div class="verdict-big" id="sim-net">R$ 0,00</div>
+          <div style="font-size:12px; font-weight:700;" id="sim-km-rate">Ganho real: R$ 0,00/km • R$ 0,00/h</div>
           <div class="kpi-grid">
-            <div class="kpi-item"><small>KM Real</small><strong id="sim-real-km">10 km</strong></div>
-            <div class="kpi-item"><small>Custo Veiculo</small><strong id="sim-veh-cost">R$ 4,50</strong></div>
-            <div class="kpi-item"><small>Piso Minimo</small><strong id="sim-floor">R$ 9,00</strong></div>
+            <div class="kpi-item"><small>KM Real</small><strong id="sim-real-km">0 km</strong></div>
+            <div class="kpi-item"><small>Custo Veiculo</small><strong id="sim-veh-cost">R$ 0,00</strong></div>
+            <div class="kpi-item"><small>Piso Minimo</small><strong id="sim-floor">R$ 0,00</strong></div>
           </div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-title"><span>Divisao Sugerida (Protocolo 3 Potes)</span></div>
-        <div class="pote-row"><span>1. Pote Veiculo &amp; Fixos</span><strong id="sim-p1">R$ 4,50</strong></div>
-        <div class="pote-row"><span>2. Reserva de Seguranca (20%)</span><strong id="sim-p2">R$ 4,10</strong></div>
-        <div class="pote-row"><span>3. Seu Salario Limpo (80%)</span><strong id="sim-p3" style="color:var(--green);">R$ 16,40</strong></div>
+        <div class="pote-row"><span>1. Pote Veiculo &amp; Fixos</span><strong id="sim-p1">R$ 0,00</strong></div>
+        <div class="pote-row"><span>2. Reserva de Seguranca (20%)</span><strong id="sim-p2">R$ 0,00</strong></div>
+        <div class="pote-row"><span>3. Seu Salario Limpo (80%)</span><strong id="sim-p3" style="color:var(--green);">R$ 0,00</strong></div>
       </div>
     </section>
+
 
        <!-- ABA 2: DIARIO DE BORDO -->
     <section id="tab-log" class="hidden">
@@ -480,29 +486,23 @@ function switchTab(tab) {
   if (tab === 'dash') renderDashboard();
 }
 
-function setVehicle(type) {
-  vehicleType = type;
-  const cfg = getCfg();
-  if (type === 'moto' || type === 'mototaxi') {
-    if (cfg.kml < 20) { cfg.kml = 35; cfg.wear = 0.28; localStorage.setItem('m3_cfg', JSON.stringify(cfg)); }
-  } else if (type === 'carro') {
-    if (cfg.kml > 20) { cfg.kml = 11; cfg.wear = 0.45; localStorage.setItem('m3_cfg', JSON.stringify(cfg)); }
-  }
-  ['moto', 'mototaxi', 'carro'].forEach(v => {
-    const btn = document.getElementById('btn-' + v);
-    if (btn) {
-      btn.classList.toggle('bg-amber-500', v === type);
-      btn.classList.toggle('text-slate-950', v === type);
-      btn.classList.toggle('font-bold', v === type);
-    }
-  });
-  calcSim();
+function parseNum(id) {
+  const raw = (document.getElementById(id)?.value || '').toString().replace(',', '.').trim();
+  return parseFloat(raw) || 0;
 }
 
-function toggleRoundTrip() {
-  isRoundTrip = !isRoundTrip;
-  const box = document.getElementById('rt-check');
-  if (box) box.innerText = isRoundTrip ? '✓' : '';
+function setMode(type) {
+  vehicleType = type;
+  const cfg = getCfg();
+  if (type === 'moto' || type === 'taxi') {
+    if (cfg.kml < 20) { cfg.kml = 35; cfg.wear = 0.28; localStorage.setItem('m3_cfg', JSON.stringify(cfg)); }
+  } else if (type === 'car') {
+    if (cfg.kml > 20) { cfg.kml = 11; cfg.wear = 0.45; localStorage.setItem('m3_cfg', JSON.stringify(cfg)); }
+  }
+  ['moto', 'taxi', 'car'].forEach(v => {
+    const btn = document.getElementById('mode-' + v);
+    if (btn) btn.classList.toggle('active', v === type);
+  });
   calcSim();
 }
 
@@ -514,7 +514,7 @@ function startTimer() {
     const s = String(timerSeconds % 60).padStart(2, '0');
     const el = document.getElementById('timer-display');
     if (el) el.innerText = `${m}:${s}`;
-    const timeInp = document.getElementById('sim-time');
+    const timeInp = document.getElementById('sim-min');
     if (timeInp && timerSeconds % 60 === 0) timeInp.value = Math.max(1, Math.round(timerSeconds / 60));
     calcSim();
   }, 1000);
@@ -533,6 +533,65 @@ function resetTimer() {
 }
 
 function calcSim() {
+  const cfg = getCfg();
+  const costPerKm = (cfg.fuel / (cfg.kml || 1)) + cfg.wear;
+  const badge = document.getElementById('sim-cost-badge');
+  if (badge) badge.innerText = `Custo: ${fmt(costPerKm)}/km`;
+
+  const distOneWay = parseNum('sim-km');
+  const offer = parseNum('sim-val');
+  const targetRate = parseNum('sim-target') || 2.50;
+  const totalMin = parseNum('sim-min');
+  const roundTrip = document.getElementById('sim-round')?.checked || false;
+
+  const realKm = roundTrip ? distOneWay * 2 : distOneWay;
+  const mult = vehicleType === 'taxi' ? 1.18 : 1.0;
+
+  const vehicleCost = realKm * costPerKm;
+  const minFloor = realKm * (costPerKm * 2) * mult;
+  const netProfit = offer - vehicleCost;
+  const realPerKm = realKm > 0 ? netProfit / realKm : 0;
+  const realPerHour = totalMin > 0 ? (netProfit / (totalMin / 60)) : 0;
+
+  const pot1 = vehicleCost;
+  const pot2 = netProfit > 0 ? netProfit * 0.20 : 0;
+  const pot3 = netProfit > 0 ? netProfit * 0.80 : 0;
+
+  const setTxt = (id, val) => { const e = document.getElementById(id); if (e) e.innerText = val; };
+  setTxt('sim-net', fmt(netProfit));
+  setTxt('sim-km-rate', `Ganho real: ${fmt(realPerKm)}/km` + (totalMin > 0 ? ` • ${fmt(realPerHour)}/h` : ''));
+  setTxt('sim-real-km', realKm.toFixed(1).replace('.', ',') + ' km');
+  setTxt('sim-veh-cost', fmt(vehicleCost));
+  setTxt('sim-floor', fmt(minFloor));
+  setTxt('sim-p1', fmt(pot1));
+  setTxt('sim-p2', fmt(pot2));
+  setTxt('sim-p3', fmt(pot3));
+
+  const card = document.getElementById('sim-result');
+  const title = document.getElementById('sim-verdict-title');
+  if (card && title) {
+    card.classList.remove('verdict-green', 'verdict-yellow', 'verdict-red');
+
+    if (offer <= 0 || realKm <= 0) {
+      card.classList.add('verdict-yellow');
+      title.style.color = 'var(--yellow)';
+      title.innerText = 'INSIRA KM E VALOR DA OFERTA';
+    } else if (netProfit <= 0 || offer < vehicleCost) {
+      card.classList.add('verdict-red');
+      title.style.color = 'var(--red)';
+      title.innerText = '🔴 CILADA TOTAL (PREJUÍZO NO BOLSO)';
+    } else if (offer < minFloor || realPerKm < (targetRate * 0.70)) {
+      card.classList.add('verdict-yellow');
+      title.style.color = 'var(--yellow)';
+      title.innerText = '🟡 ATENÇÃO / NO LIMITE (ABAIXO DO PISO)';
+    } else {
+      card.classList.add('verdict-green');
+      title.style.color = 'var(--green)';
+      title.innerText = '🟢 CORRIDA APROVADA (LUCRO REAL)';
+    }
+  }
+}
+
   const cfg = getCfg();
   const costPerKm = (cfg.fuel / (cfg.kml || 1)) + cfg.wear;
   const badge = document.getElementById('cost-km-badge');
