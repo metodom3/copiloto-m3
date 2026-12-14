@@ -641,11 +641,12 @@ function calcLogPreview() {
   const leakage = gross > 0 ? (pot1 / gross) * 100 : 0;
 
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
-  setTxt('log-net-preview', fmt(netDay));
-  setTxt('log-metrics-preview', `${fmt(perKm)}/km • ${fmt(perHour)}/h • Vazamento: ${leakage.toFixed(0)}%`);
-  setTxt('log-pot-1', fmt(pot1));
-  setTxt('log-pot-2', fmt(pot2));
-  setTxt('log-pot-3', fmt(pot3));
+  setTxt('log-v-title', gross <= 0 ? 'AGUARDANDO LANÇAMENTOS' : (netDay > 0 ? 'DIÁRIA PRODUTIVA' : 'DIÁRIA NO VERMELHO'));
+  setTxt('log-v-net', fmt(netDay));
+  setTxt('log-v-sub', `${fmt(perKm)}/km • ${fmt(perHour)}/h • Vazamento: ${leakage.toFixed(0)}%`);
+  setTxt('log-p1', fmt(pot1));
+  setTxt('log-p2', fmt(pot2));
+  setTxt('log-p3', fmt(pot3));
 
   return {
     date: document.getElementById('log-date')?.value,
@@ -672,6 +673,8 @@ function saveDayLog() {
 let dashPeriod = 'month';
 function setDashPeriod(p) {
   dashPeriod = p;
+  const sel = document.getElementById('dash-period');
+  if (sel && sel.value !== p) sel.value = p;
   renderDashboard();
 }
 
@@ -680,12 +683,13 @@ function renderDashboard() {
   const logs = getLogs();
   const now = new Date();
   const ym = now.toISOString().slice(0, 7);
+  const periodVal = document.getElementById('dash-period')?.value || dashPeriod;
 
   const filtered = logs.filter(l => {
     if (!l.date || !l.date.startsWith(ym)) return false;
     const day = parseInt(l.date.split('-')[2], 10);
-    if (dashPeriod === 'q1') return day <= 15;
-    if (dashPeriod === 'q2') return day >= 16;
+    if (periodVal === 'q1') return day <= 15;
+    if (periodVal === 'q2') return day >= 16;
     return true;
   });
 
@@ -695,30 +699,47 @@ function renderDashboard() {
   const totalLiters = filtered.reduce((s, l) => s + (l.expLiters || 0), 0);
 
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
-  setTxt('dash-gross', fmt(totalGross));
-  setTxt('dash-salary', fmt(totalSalary));
-  setTxt('dash-km', totalKm.toFixed(0));
-  setTxt('dash-goal-txt', `${fmt(totalSalary)} / ${fmt(cfg.goalMonth)}`);
+  setTxt('d-gross', fmt(totalGross));
+  setTxt('d-net', fmt(totalSalary));
+  setTxt('d-km', totalKm.toFixed(0) + ' km');
+  setTxt('d-goal-txt', `${fmt(totalSalary)} / ${fmt(cfg.goalMonth)}`);
 
-  const bar = document.getElementById('dash-goal-bar');
+  const bar = document.getElementById('d-goal-bar');
   if (bar) {
     const pct = cfg.goalMonth > 0 ? Math.min(100, (totalSalary / cfg.goalMonth) * 100) : 0;
     bar.style.width = pct + '%';
   }
 
-  const auditEl = document.getElementById('dash-fuel-audit');
+  const auditEl = document.getElementById('d-fuel-audit');
   if (auditEl) {
     if (totalLiters > 0 && totalKm > 0) {
       const realKml = totalKm / totalLiters;
       const diff = realKml - cfg.kml;
-      auditEl.innerText = `Auditoria de Consumo: Média real ${realKml.toFixed(1)} km/l (${diff >= 0 ? '+' : ''}${diff.toFixed(1)} vs meta).`;
+      auditEl.innerText = `Média real: ${realKml.toFixed(1)} km/l (${diff >= 0 ? '+' : ''}${diff.toFixed(1)} vs meta)`;
     } else {
-      auditEl.innerText = 'Auditoria de Consumo: Sem abastecimentos no período.';
+      auditEl.innerText = 'Registre KM e litros abastecidos para auditar o consumo.';
     }
   }
 
+  const calEl = document.getElementById('cal-grid');
+  if (calEl) {
+    const [year, month] = ym.split('-').map(Number);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const byDay = {};
+    logs.filter(l => l.date && l.date.startsWith(ym)).forEach(l => {
+      byDay[parseInt(l.date.split('-')[2], 10)] = l;
+    });
+    let cells = '';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const item = byDay[d];
+      const cls = !item ? 'bg-slate-800 text-slate-500' : (item.pot3 > 0 ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50' : 'bg-rose-500/30 text-rose-300 border border-rose-500/50');
+      cells += `<div class="h-7 rounded flex items-center justify-center text-[11px] font-bold ${cls}">${d}</div>`;
+    }
+    calEl.innerHTML = cells;
+  }
+
   const allKm = logs.reduce((s, l) => s + (l.kmDay || 0), 0);
-  const maintEl = document.getElementById('dash-maint-list');
+  const maintEl = document.getElementById('maint-list');
   if (maintEl) {
     const items = [
       { name: 'Troca de Óleo', limit: cfg.alertOil },
@@ -733,7 +754,6 @@ function renderDashboard() {
   }
 }
 
-function openConfig() {
   const cfg = getCfg();
   const setVal = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
   setVal('cfg-kml', cfg.kml);
