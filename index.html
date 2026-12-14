@@ -401,426 +401,449 @@
   </div>
 
     <script>
-    const VALID_KEYS = [
-      "M3-MASTER-01", "M3-HOTMART-VIP", "M3-BLINDADO-VIP", "M3-FROTA-2026",
-      "M3-COPILOTO-001", "M3-COPILOTO-002", "M3-COPILOTO-003",
-      "M3-VIP-001", "M3-VIP-002", "M3-VIP-003", "M3-VIP-004", "M3-VIP-005",
-      "M3-VIP-006", "M3-VIP-007", "M3-VIP-008", "M3-VIP-009", "M3-VIP-010",
-      "M3-VIP-011", "M3-VIP-012", "M3-VIP-013", "M3-VIP-014", "M3-VIP-015",
-      "M3-VIP-016", "M3-VIP-017", "M3-VIP-018", "M3-VIP-019", "M3-VIP-020",
-      "M3-VIP-021", "M3-VIP-022", "M3-VIP-023", "M3-VIP-024", "M3-VIP-025",
-      "M3-VIP-026", "M3-VIP-027", "M3-VIP-028", "M3-VIP-029", "M3-VIP-030"
+const VALID_KEYS = [
+  "M3-MASTER-01", "M3-HOTMART-VIP", "M3-BLINDADO-VIP",
+  "M3-COPILOTO-001", "M3-COPILOTO-002", "M3-COPILOTO-003", "M3-COPILOTO-004", "M3-COPILOTO-005",
+  "M3-VIP-001", "M3-VIP-002", "M3-VIP-003", "M3-VIP-004", "M3-VIP-005",
+  "M3-VIP-006", "M3-VIP-007", "M3-VIP-008", "M3-VIP-009", "M3-VIP-010",
+  "M3-VIP-011", "M3-VIP-012", "M3-VIP-013", "M3-VIP-014", "M3-VIP-015",
+  "M3-VIP-016", "M3-VIP-017", "M3-VIP-018", "M3-VIP-019", "M3-VIP-020",
+  "M3-VIP-021", "M3-VIP-022", "M3-VIP-023", "M3-VIP-024", "M3-VIP-025",
+  "M3-VIP-026", "M3-VIP-027", "M3-VIP-028", "M3-VIP-029", "M3-VIP-030"
+];
+
+const REVOKED_KEYS = ["M3-VAZADA-000"];
+
+const DEFAULT_CFG = {
+  kml: 35, fuel: 6.10, wear: 0.28,
+  parcela: 0, ipva: 0, das: 75, daysMonth: 24,
+  goalMonth: 3500, alertOil: 1500, alertChain: 12000, alertTire: 15000
+};
+
+let vehicleType = 'moto';
+let isRoundTrip = false;
+let timerInterval = null;
+let timerSeconds = 0;
+
+function fmt(v) {
+  return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',');
+}
+
+function getCfg() {
+  try {
+    return Object.assign({}, DEFAULT_CFG, JSON.parse(localStorage.getItem('m3_cfg') || '{}'));
+  } catch (e) {
+    return Object.assign({}, DEFAULT_CFG);
+  }
+}
+
+function getLogs() {
+  try {
+    return JSON.parse(localStorage.getItem('m3_logs') || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function activateApp() {
+  const input = document.getElementById('license-input');
+  const err = document.getElementById('login-error');
+  const key = (input ? input.value : '').trim().toUpperCase();
+
+  if (REVOKED_KEYS.includes(key)) {
+    if (err) { err.innerText = 'Chave bloqueada por compartilhamento.'; err.classList.remove('hidden'); }
+    return;
+  }
+  if (VALID_KEYS.includes(key)) {
+    localStorage.setItem('m3_license', key);
+    document.getElementById('lock-screen').classList.add('hidden');
+    if (err) err.classList.add('hidden');
+    calcSim();
+    initLogDate();
+    renderDashboard();
+  } else {
+    if (err) { err.innerText = 'Chave inválida. Verifique seu acesso.'; err.classList.remove('hidden'); }
+  }
+}
+
+function switchTab(tab) {
+  ['sim', 'log', 'dash'].forEach(t => {
+    const sec = document.getElementById('tab-' + t);
+    const nav = document.getElementById('nav-' + t);
+    if (sec) sec.classList.toggle('hidden', t !== tab);
+    if (nav) {
+      nav.classList.toggle('text-amber-400', t === tab);
+      nav.classList.toggle('text-slate-400', t !== tab);
+    }
+  });
+  if (tab === 'log') calcLogPreview();
+  if (tab === 'dash') renderDashboard();
+}
+
+function setVehicle(type) {
+  vehicleType = type;
+  const cfg = getCfg();
+  if (type === 'moto' || type === 'mototaxi') {
+    if (cfg.kml < 20) { cfg.kml = 35; cfg.wear = 0.28; localStorage.setItem('m3_cfg', JSON.stringify(cfg)); }
+  } else if (type === 'carro') {
+    if (cfg.kml > 20) { cfg.kml = 11; cfg.wear = 0.45; localStorage.setItem('m3_cfg', JSON.stringify(cfg)); }
+  }
+  ['moto', 'mototaxi', 'carro'].forEach(v => {
+    const btn = document.getElementById('btn-' + v);
+    if (btn) {
+      btn.classList.toggle('bg-amber-500', v === type);
+      btn.classList.toggle('text-slate-950', v === type);
+      btn.classList.toggle('font-bold', v === type);
+    }
+  });
+  calcSim();
+}
+
+function toggleRoundTrip() {
+  isRoundTrip = !isRoundTrip;
+  const box = document.getElementById('rt-check');
+  if (box) box.innerText = isRoundTrip ? '✓' : '';
+  calcSim();
+}
+
+function startTimer() {
+  if (timerInterval) return;
+  timerInterval = setInterval(() => {
+    timerSeconds++;
+    const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+    const s = String(timerSeconds % 60).padStart(2, '0');
+    const el = document.getElementById('timer-display');
+    if (el) el.innerText = `${m}:${s}`;
+    const timeInp = document.getElementById('sim-time');
+    if (timeInp && timerSeconds % 60 === 0) timeInp.value = Math.max(1, Math.round(timerSeconds / 60));
+    calcSim();
+  }, 1000);
+}
+
+function pauseTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function resetTimer() {
+  pauseTimer();
+  timerSeconds = 0;
+  const el = document.getElementById('timer-display');
+  if (el) el.innerText = '00:00';
+}
+
+function calcSim() {
+  const cfg = getCfg();
+  const costPerKm = (cfg.fuel / (cfg.kml || 1)) + cfg.wear;
+  const badge = document.getElementById('cost-km-badge');
+  if (badge) badge.innerText = `Custo: ${fmt(costPerKm)}/km`;
+
+  const distOneWay = parseFloat(document.getElementById('sim-dist')?.value) || 0;
+  const offer = parseFloat(document.getElementById('sim-offer')?.value) || 0;
+  const targetRate = parseFloat(document.getElementById('sim-rate')?.value) || 2.50;
+  const realKm = isRoundTrip ? distOneWay * 2 : distOneWay;
+
+  const mult = vehicleType === 'mototaxi' ? 1.18 : 1.0;
+  const vehicleCost = realKm * costPerKm;
+  const minFloor = realKm * (costPerKm * 2) * mult;
+  const netProfit = offer - vehicleCost;
+  const realPerKm = realKm > 0 ? netProfit / realKm : 0;
+
+  const pot1 = vehicleCost;
+  const pot2 = netProfit > 0 ? netProfit * 0.20 : 0;
+  const pot3 = netProfit > 0 ? netProfit * 0.80 : 0;
+
+  const setTxt = (id, val) => { const e = document.getElementById(id); if (e) e.innerText = val; };
+  setTxt('res-net', fmt(netProfit));
+  setTxt('res-per-km', `Ganho real: ${fmt(realPerKm)}/km`);
+  setTxt('res-km', realKm.toFixed(1));
+  setTxt('res-cost', fmt(vehicleCost));
+  setTxt('res-floor', fmt(minFloor));
+  setTxt('pot-1', fmt(pot1));
+  setTxt('pot-2', fmt(pot2));
+  setTxt('pot-3', fmt(pot3));
+
+  const card = document.getElementById('sim-result-card');
+  const status = document.getElementById('sim-status');
+  if (card && status) {
+    if (offer <= 0 || realKm <= 0) {
+      status.innerText = 'AGUARDANDO DADOS DA CORRIDA';
+    } else if (netProfit <= 0) {
+      status.innerText = 'CILADA TOTAL (PREJUÍZO NO BOLSO)';
+    } else if (offer < minFloor || realPerKm < (targetRate * 0.65)) {
+      status.innerText = 'CORRIDA DE RISCO (ABAIXO DO PISO)';
+    } else {
+      status.innerText = 'CORRIDA APROVADA (LUCRO REAL)';
+    }
+  }
+}
+
+function initLogDate() {
+  const dateInp = document.getElementById('log-date');
+  if (dateInp && !dateInp.value) {
+    const now = new Date();
+    const offset = now.getTimezoneOffset() * 60000;
+    dateInp.value = new Date(now - offset).toISOString().split('T')[0];
+  }
+  loadDayLog();
+}
+
+function loadDayLog() {
+  const dateVal = document.getElementById('log-date')?.value;
+  if (!dateVal) return;
+  const entry = getLogs().find(l => l.date === dateVal) || {};
+  const setVal = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  setVal('log-km-ini', entry.kmIni || '');
+  setVal('log-km-end', entry.kmEnd || '');
+  setVal('log-t-ini', entry.tIni || '08:00');
+  setVal('log-t-end', entry.tEnd || '18:00');
+  setVal('log-pause', entry.pause !== undefined && entry.pause !== '' ? entry.pause : '');
+  setVal('log-inc-1', entry.inc1 || '');
+  setVal('log-inc-2', entry.inc2 || '');
+  setVal('log-inc-3', entry.inc3 || '');
+  setVal('log-exp-fuel', entry.expFuel || '');
+  setVal('log-exp-liters', entry.expLiters || '');
+  setVal('log-exp-food', entry.expFood || '');
+  setVal('log-exp-maint', entry.expMaint || '');
+  setVal('log-exp-other', entry.expOther || '');
+  calcLogPreview();
+}
+
+function calcLogPreview() {
+  const cfg = getCfg();
+  const num = id => parseFloat(document.getElementById(id)?.value) || 0;
+
+  const kmIni = num('log-km-ini');
+  const kmEnd = num('log-km-end');
+  const kmDay = kmEnd > kmIni ? (kmEnd - kmIni) : 0;
+
+  const tIni = document.getElementById('log-t-ini')?.value || '08:00';
+  const tEnd = document.getElementById('log-t-end')?.value || '18:00';
+  const pauseMin = num('log-pause');
+  const [h1, m1] = tIni.split(':').map(Number);
+  const [h2, m2] = tEnd.split(':').map(Number);
+  let totalMin = ((h2 * 60 + m2) - (h1 * 60 + m1)) - pauseMin;
+  if (totalMin < 0) totalMin += 1440;
+  const hoursWorked = totalMin > 0 ? totalMin / 60 : 0;
+
+  const gross = num('log-inc-1') + num('log-inc-2') + num('log-inc-3');
+  const expDirect = num('log-exp-fuel') + num('log-exp-food') + num('log-exp-maint') + num('log-exp-other');
+
+  const fixedDaily = ((cfg.parcela || 0) + ((cfg.ipva || 0) / 12) + (cfg.das || 0)) / (cfg.daysMonth || 24);
+  const wearDaily = kmDay * (cfg.wear || 0);
+  const pot1 = expDirect + fixedDaily + wearDaily;
+  const netDay = gross - pot1;
+  const pot2 = netDay > 0 ? netDay * 0.20 : 0;
+  const pot3 = netDay > 0 ? netDay * 0.80 : 0;
+
+  const perKm = kmDay > 0 ? gross / kmDay : 0;
+  const perHour = hoursWorked > 0 ? netDay / hoursWorked : 0;
+  const leakage = gross > 0 ? (pot1 / gross) * 100 : 0;
+
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
+  setTxt('log-net-preview', fmt(netDay));
+  setTxt('log-metrics-preview', `${fmt(perKm)}/km • ${fmt(perHour)}/h • Vazamento: ${leakage.toFixed(0)}%`);
+  setTxt('log-pot-1', fmt(pot1));
+  setTxt('log-pot-2', fmt(pot2));
+  setTxt('log-pot-3', fmt(pot3));
+
+  return {
+    date: document.getElementById('log-date')?.value,
+    kmIni, kmEnd, kmDay,
+    tIni, tEnd, pause: pauseMin, hoursWorked,
+    inc1: num('log-inc-1'), inc2: num('log-inc-2'), inc3: num('log-inc-3'),
+    expFuel: num('log-exp-fuel'), expLiters: num('log-exp-liters'),
+    expFood: num('log-exp-food'), expMaint: num('log-exp-maint'), expOther: num('log-exp-other'),
+    gross, pot1, pot2, pot3, netDay
+  };
+}
+
+function saveDayLog() {
+  const data = calcLogPreview();
+  if (!data.date) { alert('Selecione a data do fechamento.'); return; }
+  const logs = getLogs().filter(l => l.date !== data.date);
+  logs.push(data);
+  logs.sort((a, b) => a.date.localeCompare(b.date));
+  localStorage.setItem('m3_logs', JSON.stringify(logs));
+  alert('Fechamento do dia salvo com sucesso!');
+  renderDashboard();
+}
+
+let dashPeriod = 'month';
+function setDashPeriod(p) {
+  dashPeriod = p;
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const cfg = getCfg();
+  const logs = getLogs();
+  const now = new Date();
+  const ym = now.toISOString().slice(0, 7);
+
+  const filtered = logs.filter(l => {
+    if (!l.date || !l.date.startsWith(ym)) return false;
+    const day = parseInt(l.date.split('-')[2], 10);
+    if (dashPeriod === 'q1') return day <= 15;
+    if (dashPeriod === 'q2') return day >= 16;
+    return true;
+  });
+
+  const totalGross = filtered.reduce((s, l) => s + (l.gross || 0), 0);
+  const totalSalary = filtered.reduce((s, l) => s + (l.pot3 || 0), 0);
+  const totalKm = filtered.reduce((s, l) => s + (l.kmDay || 0), 0);
+  const totalLiters = filtered.reduce((s, l) => s + (l.expLiters || 0), 0);
+
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
+  setTxt('dash-gross', fmt(totalGross));
+  setTxt('dash-salary', fmt(totalSalary));
+  setTxt('dash-km', totalKm.toFixed(0));
+  setTxt('dash-goal-txt', `${fmt(totalSalary)} / ${fmt(cfg.goalMonth)}`);
+
+  const bar = document.getElementById('dash-goal-bar');
+  if (bar) {
+    const pct = cfg.goalMonth > 0 ? Math.min(100, (totalSalary / cfg.goalMonth) * 100) : 0;
+    bar.style.width = pct + '%';
+  }
+
+  const auditEl = document.getElementById('dash-fuel-audit');
+  if (auditEl) {
+    if (totalLiters > 0 && totalKm > 0) {
+      const realKml = totalKm / totalLiters;
+      const diff = realKml - cfg.kml;
+      auditEl.innerText = `Auditoria de Consumo: Média real ${realKml.toFixed(1)} km/l (${diff >= 0 ? '+' : ''}${diff.toFixed(1)} vs meta).`;
+    } else {
+      auditEl.innerText = 'Auditoria de Consumo: Sem abastecimentos no período.';
+    }
+  }
+
+  const allKm = logs.reduce((s, l) => s + (l.kmDay || 0), 0);
+  const maintEl = document.getElementById('dash-maint-list');
+  if (maintEl) {
+    const items = [
+      { name: 'Troca de Óleo', limit: cfg.alertOil },
+      { name: 'Relação / Correia', limit: cfg.alertChain },
+      { name: 'Pneus / Freio', limit: cfg.alertTire }
     ];
+    maintEl.innerHTML = items.map(it => {
+      const used = it.limit > 0 ? (allKm % it.limit) : 0;
+      const pct = it.limit > 0 ? Math.min(100, Math.round((used / it.limit) * 100)) : 0;
+      return `<div class="text-xs text-slate-300 flex justify-between py-1"><span>${it.name}</span><span>${used.toFixed(0)} / ${it.limit} km (${pct}%)</span></div>`;
+    }).join('');
+  }
+}
 
-    const REVOKED_KEYS = ["M3-VAZADA-000"];
+function openConfig() {
+  const cfg = getCfg();
+  const setVal = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  setVal('cfg-kml', cfg.kml);
+  setVal('cfg-fuel', cfg.fuel);
+  setVal('cfg-wear', cfg.wear);
+  setVal('cfg-parcela', cfg.parcela);
+  setVal('cfg-ipva', cfg.ipva);
+  setVal('cfg-das', cfg.das);
+  setVal('cfg-days', cfg.daysMonth);
+  setVal('cfg-goal', cfg.goalMonth);
+  setVal('cfg-oil', cfg.alertOil);
+  setVal('cfg-chain', cfg.alertChain);
+  setVal('cfg-tire', cfg.alertTire);
+  document.getElementById('config-modal')?.classList.remove('hidden');
+}
 
-    const DEFAULT_CFG = {
-      kml: 35, fuel: 6.10, wear: 0.28,
-      rent: 0, tax: 1200, mei: 76, days: 24,
-      goal: 3500, oil: 1500, chain: 15000, tire: 12000
-    };
+function closeConfig() {
+  document.getElementById('config-modal')?.classList.add('hidden');
+}
 
-    let cfg = JSON.parse(localStorage.getItem('m3_cfg')) || { ...DEFAULT_CFG };
-    let logs = JSON.parse(localStorage.getItem('m3_logs')) || {};
-    if (Array.isArray(logs)) logs = {};
-    let simMode = 'moto';
+function saveConfig() {
+  const num = (id, def) => { const v = parseFloat(document.getElementById(id)?.value); return isNaN(v) ? def : v; };
+  const cfg = {
+    kml: num('cfg-kml', 35),
+    fuel: num('cfg-fuel', 6.10),
+    wear: num('cfg-wear', 0.28),
+    parcela: num('cfg-parcela', 0),
+    ipva: num('cfg-ipva', 0),
+    das: num('cfg-das', 75),
+    daysMonth: num('cfg-days', 24),
+    goalMonth: num('cfg-goal', 3500),
+    alertOil: num('cfg-oil', 1500),
+    alertChain: num('cfg-chain', 12000),
+    alertTire: num('cfg-tire', 15000)
+  };
+  localStorage.setItem('m3_cfg', JSON.stringify(cfg));
+  closeConfig();
+  calcSim();
+  calcLogPreview();
+  renderDashboard();
+}
 
-    function num(id) {
-      const val = parseFloat(document.getElementById(id)?.value);
-      return Number.isFinite(val) ? val : 0;
-    }
+function shareWhatsApp() {
+  const logs = getLogs();
+  const last = logs[logs.length - 1];
+  if (!last) { alert('Salve pelo menos um fechamento no Diário de Bordo primeiro.'); return; }
+  const msg = `*CO-PILOTO M3 - FECHAMENTO (${last.date})*\n` +
+    `KM Rodado: ${last.kmDay} km\n` +
+    `Faturamento Bruto: ${fmt(last.gross)}\n` +
+    `Pote 1 (Veículo + Fixo): ${fmt(last.pot1)}\n` +
+    `Pote 2 (Reserva 20%): ${fmt(last.pot2)}\n` +
+    `Pote 3 (Salário Limpo 80%): ${fmt(last.pot3)}`;
+  window.open('https://wa.me' + encodeURIComponent(msg), '_blank');
+}
 
-    function fmtBRL(v) {
-      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    }
+function exportStatement() {
+  const logs = getLogs();
+  if (!logs.length) { alert('Nenhum lançamento registrado ainda.'); return; }
+  const rows = [['Data', 'KM', 'Bruto', 'Pote 1 (Veic+Fixo)', 'Pote 2 (Reserva)', 'Pote 3 (Salario)']];
+  logs.forEach(l => rows.push([l.date, l.kmDay, l.gross.toFixed(2), l.pot1.toFixed(2), l.pot2.toFixed(2), l.pot3.toFixed(2)]));
+  const csv = rows.map(r => r.join(';')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'extrato-copiloto-m3.csv';
+  a.click();
+}
 
-    function checkLicense() {
-      const savedKey = localStorage.getItem('m3_license');
-      if (savedKey && VALID_KEYS.includes(savedKey) && !REVOKED_KEYS.includes(savedKey)) {
-        document.getElementById('lock-screen')?.classList.add('hidden');
-      }
-    }
+function backupData() {
+  const payload = { cfg: getCfg(), logs: getLogs(), exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'backup-copiloto-m3.json';
+  a.click();
+}
 
-    function activateApp() {
-      const key = (document.getElementById('license-input')?.value || '').trim().toUpperCase();
-      const msg = document.getElementById('lock-msg');
-      if (!msg) return;
-
-      if (REVOKED_KEYS.includes(key)) {
-        msg.textContent = "Chave revogada por compartilhamento indevido.";
-        return;
-      }
-      if (VALID_KEYS.includes(key)) {
-        localStorage.setItem('m3_license', key);
-        document.getElementById('lock-screen')?.classList.add('hidden');
-        msg.textContent = "";
-      } else {
-        msg.textContent = "Chave invalida. Verifique seu acesso Metodo M3.";
-      }
-    }
-
-    function switchTab(tab) {
-      ['sim', 'log', 'dash'].forEach(t => {
-        document.getElementById('tab-' + t)?.classList.toggle('hidden', t !== tab);
-        document.getElementById('nav-' + t)?.classList.toggle('active', t === tab);
-      });
-      if (tab === 'log') calcLogPreview();
-      if (tab === 'dash') renderDashboard();
-    }
-
-    function getVarCostPerKm() {
-      const fuelPerKm = cfg.kml > 0 ? (Number(cfg.fuel) / Number(cfg.kml)) : 0;
-      return fuelPerKm + Number(cfg.wear || 0);
-    }
-
-    function getDailyFixedCost() {
-      const monthly = Number(cfg.rent || 0) + (Number(cfg.tax || 0) / 12) + Number(cfg.mei || 0);
-      return Number(cfg.days) > 0 ? (monthly / Number(cfg.days)) : 0;
-    }
-
-    function setMode(m) {
-      simMode = m;
-      ['moto', 'taxi', 'car'].forEach(x => {
-        document.getElementById('mode-' + x)?.classList.toggle('active', x === m);
-      });
+function restoreData(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.cfg) localStorage.setItem('m3_cfg', JSON.stringify(data.cfg));
+      if (Array.isArray(data.logs)) localStorage.setItem('m3_logs', JSON.stringify(data.logs));
+      alert('Backup restaurado com sucesso!');
       calcSim();
-    }
-
-    function calcSim() {
-      const kmIda = num('sim-km');
-      const val = num('sim-val');
-      const target = num('sim-target');
-      const mins = num('sim-min');
-      const isRound = Boolean(document.getElementById('sim-round')?.checked);
-
-      let baseCostKm = getVarCostPerKm();
-      if (simMode === 'taxi') baseCostKm *= 1.18;
-
-      const costBadge = document.getElementById('sim-cost-badge');
-      if (costBadge) costBadge.textContent = `Custo: R$ ${baseCostKm.toFixed(2)}/km`;
-
-      const realKm = isRound ? kmIda * 2 : kmIda;
-      const vehCost = realKm * baseCostKm;
-      const net = val - vehCost;
-      const realPerKm = realKm > 0 ? (net / realKm) : 0;
-      const realPerHour = mins > 0 ? (net / (mins / 60)) : 0;
-      const floor = realKm * Math.max(target, baseCostKm * 1.5);
-
-      const box = document.getElementById('sim-result');
-      const title = document.getElementById('sim-verdict-title');
-      if (box && title) {
-        box.className = 'verdict-box';
-        if (net <= 0 || val < realKm * baseCostKm * 1.2) {
-          box.classList.add('verdict-red');
-          title.textContent = "CILADA DETECTADA (RECUSAR)";
-        } else if (val < realKm * target) {
-          box.classList.add('verdict-yellow');
-          title.textContent = "ABAIXO DA SUA TABELA";
-        } else {
-          box.classList.add('verdict-green');
-          title.textContent = "CORRIDA APROVADA (LUCRO REAL)";
-        }
-      }
-
-      if (document.getElementById('sim-net')) document.getElementById('sim-net').textContent = fmtBRL(net);
-      if (document.getElementById('sim-km-rate')) {
-        document.getElementById('sim-km-rate').textContent = `Ganho real: ${fmtBRL(realPerKm)}/km | ${fmtBRL(realPerHour)}/hora`;
-      }
-      if (document.getElementById('sim-real-km')) document.getElementById('sim-real-km').textContent = `${realKm.toFixed(1)} km`;
-      if (document.getElementById('sim-veh-cost')) document.getElementById('sim-veh-cost').textContent = fmtBRL(vehCost);
-      if (document.getElementById('sim-floor')) document.getElementById('sim-floor').textContent = fmtBRL(floor);
-
-      const rem = Math.max(0, net);
-      if (document.getElementById('sim-p1')) document.getElementById('sim-p1').textContent = fmtBRL(vehCost);
-      if (document.getElementById('sim-p2')) document.getElementById('sim-p2').textContent = fmtBRL(rem * 0.20);
-      if (document.getElementById('sim-p3')) document.getElementById('sim-p3').textContent = fmtBRL(rem * 0.80);
-    }
-
-    let timerSec = 0;
-    let timerInt = null;
-
-    function updateTimerUI() {
-      const m = String(Math.floor(timerSec / 60)).padStart(2, '0');
-      const s = String(timerSec % 60).padStart(2, '0');
-      const el = document.getElementById('timer-display');
-      if (el) el.textContent = `${m}:${s}`;
-    }
-
-    function startTimer() {
-      if (timerInt) return;
-      timerInt = setInterval(() => {
-        timerSec++;
-        updateTimerUI();
-        const minInput = document.getElementById('sim-min');
-        if (minInput) {
-          minInput.value = Math.max(1, Math.round(timerSec / 60));
-        }
-        calcSim();
-      }, 1000);
-    }
-
-    function pauseTimer() {
-      clearInterval(timerInt);
-      timerInt = null;
-    }
-
-    function resetTimer() {
-      pauseTimer();
-      timerSec = 0;
-      updateTimerUI();
-    }
-
-    function initLogDate() {
-      const today = new Date().toISOString().split('T')[0];
-      const dateEl = document.getElementById('log-date');
-      if (dateEl && !dateEl.value) dateEl.value = today;
       loadDayLog();
-    }
-
-    function loadDayLog() {
-      const d = document.getElementById('log-date')?.value || new Date().toISOString().split('T')[0];
-      const entry = logs[d] || {};
-
-      document.getElementById('log-km-ini').value = entry.kmIni ? entry.kmIni : '';
-      document.getElementById('log-km-end').value = entry.kmEnd ? entry.kmEnd : '';
-      document.getElementById('log-t-ini').value = entry.tIni || '08:00';
-      document.getElementById('log-t-end').value = entry.tEnd || '18:00';
-      document.getElementById('log-pause').value = entry.pause !== undefined && entry.pause !== '' ? entry.pause : '';
-      document.getElementById('log-inc-1').value = entry.inc1 ? entry.inc1 : '';
-      document.getElementById('log-inc-2').value = entry.inc2 ? entry.inc2 : '';
-      document.getElementById('log-inc-3').value = entry.inc3 ? entry.inc3 : '';
-      document.getElementById('log-exp-fuel').value = entry.expFuel ? entry.expFuel : '';
-      document.getElementById('log-exp-liters').value = entry.expLiters ? entry.expLiters : '';
-      document.getElementById('log-exp-food').value = entry.expFood ? entry.expFood : '';
-      document.getElementById('log-exp-maint').value = entry.expMaint ? entry.expMaint : '';
-      document.getElementById('log-exp-other').value = entry.expOther ? entry.expOther : '';
-
-      const openShift = Boolean(entry.kmIni && !entry.kmEnd);
-      document.getElementById('shift-badge')?.classList.toggle('hidden', !openShift);
-      calcLogPreview();
-    }
-    function getNetHours(tIni, tEnd, pauseMin) {
-      if (!tIni || !tEnd) return 0;
-      const [h1, m1] = tIni.split(':').map(Number);
-      const [h2, m2] = tEnd.split(':').map(Number);
-      let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
-      if (diff < 0) diff += 1440;
-      return Math.max(0.1, (diff - (pauseMin || 0)) / 60);
-    }
-
-    function calcLogPreview() {
-      const kmIni = num('log-km-ini');
-      const kmEnd = num('log-km-end');
-      const kmDay = kmEnd > kmIni ? (kmEnd - kmIni) : 0;
-
-      const tIni = document.getElementById('log-t-ini')?.value || '08:00';
-      const tEnd = document.getElementById('log-t-end')?.value || '18:00';
-      const pause = num('log-pause');
-      const hours = getNetHours(tIni, tEnd, pause);
-
-      const inc1 = num('log-inc-1');
-      const inc2 = num('log-inc-2');
-      const inc3 = num('log-inc-3');
-      const gross = inc1 + inc2 + inc3;
-
-      const expFuel = num('log-exp-fuel');
-      const expLiters = num('log-exp-liters');
-      const expFood = num('log-exp-food');
-      const expMaint = num('log-exp-maint');
-      const expOther = num('log-exp-other');
-
-      const estVarCost = kmDay * getVarCostPerKm();
-      const fixedCost = gross > 0 ? getDailyFixedCost() : 0;
-      const directExpenses = expFuel + expFood + expMaint + expOther;
-
-      const pote1 = Math.max(estVarCost + fixedCost, expFuel + expMaint + fixedCost);
-      const netProfit = gross - pote1 - expFood - expOther;
-      const baseForPots = Math.max(0, netProfit);
-      const pote2 = baseForPots * 0.20;
-      const pote3 = baseForPots * 0.80;
-
-      const rKm = kmDay > 0 ? (netProfit / kmDay) : 0;
-      const rHour = hours > 0 ? (netProfit / hours) : 0;
-      const totalLeak = pote1 + expFood + expOther;
-      const leakPct = gross > 0 ? Math.min(100, Math.max(0, Math.round((totalLeak / gross) * 100))) : 0;
-
-      const box = document.getElementById('log-verdict');
-      const title = document.getElementById('log-v-title');
-      if (box && title) {
-        box.className = 'verdict-box';
-        if (gross > 0 && netProfit <= 0) {
-          box.classList.add('verdict-red');
-          title.textContent = "DIARIA NO PREJUIZO (ALERTA)";
-        } else if (gross > 0 && (leakPct > 45 || (kmDay > 0 && rKm < 1.20))) {
-          box.classList.add('verdict-yellow');
-          title.textContent = "DIARIA DE ATENCAO (MARGEM BAIXA)";
-        } else {
-          box.classList.add('verdict-green');
-          title.textContent = "DIARIA PRODUTIVA";
-        }
-      }
-
-      if (document.getElementById('log-v-net')) document.getElementById('log-v-net').textContent = fmtBRL(netProfit);
-      if (document.getElementById('log-v-sub')) {
-        document.getElementById('log-v-sub').textContent = `${fmtBRL(rKm)}/km - ${fmtBRL(rHour)}/h - Vazamento: ${leakPct}%`;
-      }
-      if (document.getElementById('log-p1')) document.getElementById('log-p1').textContent = fmtBRL(pote1);
-      if (document.getElementById('log-p2')) document.getElementById('log-p2').textContent = fmtBRL(pote2);
-      if (document.getElementById('log-p3')) document.getElementById('log-p3').textContent = fmtBRL(pote3);
-
-      const openShift = (kmIni > 0 && kmEnd === 0);
-      document.getElementById('shift-badge')?.classList.toggle('hidden', !openShift);
-
-      return {
-        kmIni, kmEnd, kmDay, tIni, tEnd, pause, hours,
-        inc1, inc2, inc3, gross,
-        expFuel, expLiters, expFood, expMaint, expOther, directExpenses,
-        pote1, pote2, pote3, netProfit, rKm, rHour, leakPct
-      };
-    }
-
-    function saveDayLog() {
-      const d = document.getElementById('log-date')?.value || new Date().toISOString().split('T')[0];
-      const data = calcLogPreview();
-      if (data.gross <= 0 && data.kmIni <= 0) {
-        alert('Informe pelo menos o KM Inicial (para abrir turno) ou os Ganhos Brutos do dia.');
-        return;
-      }
-      if (Array.isArray(logs)) logs = {};
-      logs[d] = data;
-      localStorage.setItem('m3_logs', JSON.stringify(logs));
-      alert('Fechamento do dia salvo com sucesso no Co-piloto M3!');
       renderDashboard();
+    } catch (err) {
+      alert('Arquivo de backup inválido.');
     }
+  };
+  reader.readAsText(file);
+}
 
-    function getFilteredEntries() {
-      const period = document.getElementById('dash-period')?.value || 'month';
-      const now = new Date();
-      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      if (Array.isArray(logs)) logs = {};
-
-      return Object.entries(logs).filter(([dateStr]) => {
-        if (!dateStr.startsWith(ym)) return false;
-        const day = parseInt(dateStr.split('-')[2], 10);
-        if (period === 'q1') return day >= 1 && day <= 15;
-        if (period === 'q2') return day >= 16 && day <= 31;
-        return true;
-      });
-    }
-
-    function renderDashboard() {
-      const entries = getFilteredEntries();
-      let totGross = 0, totNet = 0, totKm = 0, totFuel = 0, totLiters = 0;
-
-      entries.forEach(([, item]) => {
-        totGross += Number(item.gross || 0);
-        totNet += Number(item.netProfit || 0);
-        totKm += Number(item.kmDay || 0);
-        totFuel += Number(item.expFuel || 0);
-        totLiters += Number(item.expLiters || 0);
-      });
-
-      if (document.getElementById('d-gross')) document.getElementById('d-gross').textContent = fmtBRL(totGross);
-      if (document.getElementById('d-net')) document.getElementById('d-net').textContent = fmtBRL(totNet);
-      if (document.getElementById('d-km')) document.getElementById('d-km').textContent = `${totKm.toFixed(0)} km`;
-
-      const goal = Number(cfg.goal) || 3500;
-      const pct = Math.min(100, Math.max(0, Math.round((totNet / goal) * 100)));
-      if (document.getElementById('d-goal-txt')) document.getElementById('d-goal-txt').textContent = `${fmtBRL(totNet)} / ${fmtBRL(goal)}`;
-      if (document.getElementById('d-goal-bar')) document.getElementById('d-goal-bar').style.width = `${pct}%`;
-
-      const fuelAuditEl = document.getElementById('d-fuel-audit');
-      if (fuelAuditEl) {
-        if (totLiters > 0 && totKm > 0) {
-          const realKml = (totKm / totLiters).toFixed(1);
-          const avgPrice = (totFuel / totLiters).toFixed(2);
-          fuelAuditEl.textContent = `Media real: ${realKml} km/l (Preco medio: R$ ${avgPrice}/l).`;
-        } else {
-          fuelAuditEl.textContent = 'Sem abastecimentos suficientes no periodo.';
-        }
-      }
-
-      const calGrid = document.getElementById('cal-grid');
-      if (calGrid) {
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth();
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        let html = '';
-        for (let d = 1; d <= daysInMonth; d++) {
-          const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          const item = logs[dateKey];
-          let cls = 'cal-day';
-          if (item && (item.gross > 0 || item.kmDay > 0)) {
-            if (item.netProfit <= 0) cls += ' cal-red';
-            else if (item.leakPct > 45) cls += ' cal-yellow';
-            else cls += ' cal-green';
-          }
-          html += `<div class="${cls}" onclick="document.getElementById('log-date').value='${dateKey}'; switchTab('log'); loadDayLog();">${d}</div>`;
-        }
-        calGrid.innerHTML = html;
-      }
-
-      const maintEl = document.getElementById('maint-list');
-      if (maintEl) {
-        const allKm = Object.values(logs || {}).reduce((acc, it) => acc + Number(it.kmDay || 0), 0);
-        const items = [
-          { name: 'Troca de Oleo', limit: Number(cfg.oil) || 1500 },
-          { name: 'Relacao / Correia', limit: Number(cfg.chain) || 15000 },
-          { name: 'Pneus / Freio', limit: Number(cfg.tire) || 12000 }
-        ];
-        maintEl.innerHTML = items.map(m => {
-          const current = allKm % m.limit;
-          const p = Math.min(100, Math.round((current / m.limit) * 100));
-          const color = p >= 90 ? 'var(--red)' : (p >= 70 ? 'var(--yellow)' : 'var(--green)');
-          return `
-            <div class="prog-wrap">
-              <div class="prog-label"><span>${m.name}</span><strong>${current.toFixed(0)} / ${m.limit} km</strong></div>
-              <div class="prog-bar"><div class="prog-fill" style="width:${p}%; background:${color};"></div></div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    function shareWhatsApp() {
-      const entries = getFilteredEntries();
-      let g = 0, n = 0, k = 0;
-      entries.forEach(([, it]) => {
-        g += Number(it.gross || 0);
-        n += Number(it.netProfit || 0);
-        k += Number(it.kmDay || 0);
-      });
-      const msg = `*CO-PILOTO M3 - RESUMO DO PERIODO*\n• Bruto Total: ${fmtBRL(g)}\n• Salario Limpo: ${fmtBRL(n)}\n• KM Rodado: ${k.toFixed(0)} km`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-    }
-
-    function exportStatement() {
-      const entries = getFilteredEntries();
-      if (!entries.length) return alert('Nenhum registro no periodo para exportar.');
-      let txt = 'DATA | KM | BRUTO | POTE 1 | SALARIO LIMPO\n';
-      entries.forEach(([dt, it]) => {
-        txt += `${dt} | ${Number(it.kmDay || 0).toFixed(0)}km | ${fmtBRL(it.gross)} | ${fmtBRL(it.pote1)} | ${fmtBRL(it.netProfit)}\n`;
-      });
-      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'extrato-copiloto-m3.txt';
-      a.click();
-    }
-
-    function backupData() {
-      const payload = JSON.stringify({ cfg, logs }, null, 2);
-      const blob = new Blob([payload], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `backup-copiloto-m3-${new Date().toISOString().split('T')[0]}.json`;
-      a.click();
-    }
-
-    function restoreData(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
+window.addEventListener('DOMContentLoaded', () => {
+  const savedKey = localStorage.getItem('m3_license');
+  if (savedKey && VALID_KEYS.includes(savedKey) && !REVOKED_KEYS.includes(savedKey)) {
+    document.getElementById('lock-screen')?.classList.add('hidden');
+  }
+  calcSim();
+  initLogDate();
+  renderDashboard();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});
+</script>
 
 </body>
 </html>
