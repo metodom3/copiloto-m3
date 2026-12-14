@@ -557,40 +557,7 @@ function calcSim() {
   const pot2 = netProfit > 0 ? netProfit * 0.20 : 0;
   const pot3 = netProfit > 0 ? netProfit * 0.80 : 0;
 
-  const setTxt = (id, val) => { const e = document.getElementById(id); if (e) e.innerText = val; };
-  setTxt('sim-net', fmt(netProfit));
-  setTxt('sim-km-rate', `Ganho real: ${fmt(realPerKm)}/km` + (totalMin > 0 ? ` • ${fmt(realPerHour)}/h` : ''));
-  setTxt('sim-real-km', realKm.toFixed(1).replace('.', ',') + ' km');
-  setTxt('sim-veh-cost', fmt(vehicleCost));
-  setTxt('sim-floor', fmt(minFloor));
-  setTxt('sim-p1', fmt(pot1));
-  setTxt('sim-p2', fmt(pot2));
-  setTxt('sim-p3', fmt(pot3));
 
-  const card = document.getElementById('sim-result');
-  const title = document.getElementById('sim-verdict-title');
-  if (card && title) {
-    card.classList.remove('verdict-green', 'verdict-yellow', 'verdict-red');
-
-    if (offer <= 0 || realKm <= 0) {
-      card.classList.add('verdict-yellow');
-      title.style.color = 'var(--yellow)';
-      title.innerText = 'INSIRA KM E VALOR DA OFERTA';
-    } else if (netProfit <= 0 || offer < vehicleCost) {
-      card.classList.add('verdict-red');
-      title.style.color = 'var(--red)';
-      title.innerText = '🔴 CILADA TOTAL (PREJUÍZO NO BOLSO)';
-    } else if (offer < minFloor || realPerKm < (targetRate * 0.70)) {
-      card.classList.add('verdict-yellow');
-      title.style.color = 'var(--yellow)';
-      title.innerText = '🟡 ATENÇÃO / NO LIMITE (ABAIXO DO PISO)';
-    } else {
-      card.classList.add('verdict-green');
-      title.style.color = 'var(--green)';
-      title.innerText = '🟢 CORRIDA APROVADA (LUCRO REAL)';
-    }
-  }
-}
 
   const cfg = getCfg();
   const costPerKm = (cfg.fuel / (cfg.kml || 1)) + cfg.wear;
