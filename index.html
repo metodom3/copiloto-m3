@@ -198,25 +198,25 @@
           </div>
         </div>
 
-        <div class="row">
+              <div class="row">
           <div class="col">
             <label>Distancia Ida (KM)</label>
-            <input type="text" inputmode="decimal" id="sim-km" placeholder="Ex: 10" oninput="calcSim()">
+            <input type="text" inputmode="decimal" id="sim-km" placeholder="Ex: 10">
           </div>
           <div class="col">
-            <label>Valor Oferta (R$)</label>
-            <input type="text" inputmode="decimal" id="sim-val" placeholder="Ex: 25,00" oninput="calcSim()">
+            <label>Valor do Corre (R$)</label>
+            <input type="text" inputmode="decimal" id="sim-val" placeholder="Ex: 25,00">
           </div>
         </div>
 
         <div class="row">
           <div class="col">
             <label>Sua Tabela (R$/KM)</label>
-            <input type="text" inputmode="decimal" id="sim-target" value="2,50" oninput="calcSim()">
+            <input type="text" inputmode="decimal" id="sim-target" value="2,50">
           </div>
           <div class="col">
             <label>Tempo Total (min)</label>
-            <input type="text" inputmode="numeric" id="sim-min" placeholder="Ex: 20" oninput="calcSim()">
+            <input type="text" inputmode="numeric" id="sim-min" placeholder="Ex: 20">
           </div>
         </div>
 
@@ -225,11 +225,13 @@
             <strong>Corrida Bate-Volta (Retorno Vazio)</strong>
             <span>Dobra a KM na conta de custo (ida + volta)</span>
           </div>
-          <input type="checkbox" id="sim-round" onchange="calcSim()">
+          <input type="checkbox" id="sim-round">
         </label>
 
         <button class="btn btn-gold" style="margin-top: 4px; margin-bottom: 10px; font-size: 15px; letter-spacing: 0.5px;" onclick="calcSim()">
           ⚡ ANALISAR CORRIDA AGORA
+        </button>
+
         </button>
 
         <div id="sim-result" class="verdict-box verdict-yellow">
